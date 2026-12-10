@@ -6,7 +6,7 @@
 ## 布局
 
 ```
-catalog/index.json      默认库（稳定源，新安装预置，老用户迁移自动接入）
+catalog/index.json      默认库（稳定源；仅用户在 app 内手动添加该仓库 URL 后由 app 拉取，新安装不预置、不播种）
 catalog/optional.json   可选库（新源/实验源，用户手动添加仓库后安装）
 sources/*.js            书源脚本（只放 .js，不放 probe/bench .py）
 ```
@@ -40,11 +40,12 @@ sources/*.js            书源脚本（只放 .js，不放 probe/bench .py）
 2. 本地校验：
    - `python3 -c "import json; json.load(open('catalog/index.json')); json.load(open('catalog/optional.json'))"`
    - 在 unified 仓跑 `flutter test test/features/comic_source/source_selfhost_test.dart`
-    （含真实文件解析用例 `real configs checkout parses`，会读本仓 sibling 路径）。
+    （该测试锁定「全新安装不播种」语义：`SourceRepositories.migrate()` 只迁移
+    用户已配置的旧 `comicSourceListUrl`，不添加任何默认仓库）。
 3. `git add -A && git commit -m "sources: <说明>" && git push`
 4. 若脚本内容或 catalog 变化需要用户可见，**打新 tag**（如 `sources-v2`），
-   并把本仓所有 `@sources-N` URL 与 unified 侧
-   `lib/foundation/comic_source_selfhost.dart` 的 `kSelfhostTag` 同步到新 tag，
+   并把本仓所有 `@sources-N` URL 同步到新 tag（unified 侧无 tag 常量文件，
+   仓库 URL 由用户在 app 设置中手动维护；已保存仓库不会自动跟随新 tag），
    再跑一遍上述单测后 push tag：
    `git tag sources-v2 && git push origin sources-v2`
    - 只改 `PUBLISHING.md`/注释不打新 tag。
@@ -59,9 +60,9 @@ sources/*.js            书源脚本（只放 .js，不放 probe/bench .py）
 
 ## unified 侧联动
 
-- 默认仓库地址与 tag 常量在
-  `unified/lib/foundation/comic_source_selfhost.dart`
- （`kSelfhostCatalogUrl` / `kSelfhostTag`）；tag 变化必须同步改这里并发版。
+- unified 侧无自托管常量文件：默认库 URL 不由 app 预置。用户需在 app 内
+  手动添加仓库地址（本仓 jsDelivr `@sources-N` URL）后，app 才通过
+  `SourceRepositories.parseCatalog` 拉取；全新安装绝不播种远程脚本源。
 - 已装客户端的仓库地址存在本地设置里，**换 tag 不会自动跟随**，
   需随 app 发版带迁移或提示用户手动改仓库 URL。
 - `jm.js` 的自引用 URL 即 A13 遗留项，已在 `sources-v1` 换成自托管 pin 版。
